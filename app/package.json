@@ -1,0 +1,26 @@
+{
+  "name": "lab-portal",
+  "version": "1.3.1",
+  "description": "Split-screen lab portal: Guacamole console + lab instructions",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/"
+  },
+  "type": "commonjs",
+  "dependencies": {
+    "@azure/cosmos": "^4.10.1",
+    "@azure/identity": "4.14.1",
+    "@azure/keyvault-secrets": "^4.12.0",
+    "cookie-parser": "^1.4.7",
+    "express": "5.2.1",
+    "guacamole-common-js": "^1.5.0",
+    "guacamole-lite": "^1.2.0",
+    "marked": "18.0.5"
+  },
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  }
+}

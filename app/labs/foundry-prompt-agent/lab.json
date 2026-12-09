@@ -1,0 +1,18 @@
+{
+  "title": "Build your first Microsoft Foundry prompt agent",
+  "durationMinutes": 480,
+  "instructions": "instructions.md",
+  "checks": {
+    "agent-exists": {
+      "type": "foundry-prompt-agent",
+      "agentName": "contoso-travel-agent",
+      "successMessage": "Found your prompt agent \"contoso-travel-agent\"."
+    },
+    "agent-instructions": {
+      "type": "foundry-prompt-agent",
+      "agentName": "contoso-travel-agent",
+      "instructionsContain": "Contoso",
+      "successMessage": "Your agent's instructions mention Contoso. Well done!"
+    }
+  }
+}

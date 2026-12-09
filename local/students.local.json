@@ -1,0 +1,10 @@
+[
+  {
+    "id": "student01",
+    "displayName": "Student 01",
+    "accessCode": "demo-1234",
+    "vm": { "host": "desktop", "protocol": "rdp", "username": "ubuntu", "password": "ubuntu", "resourceId": "/local/virtualMachines/desktop" },
+    "entra": { "upn": "lab-student01@contoso.onmicrosoft.com", "signInSecret": "TAP-DEMO-0001", "signInSecretType": "Temporary Access Pass" },
+    "foundry": { "project": "proj-student01", "model": "gpt-5-mini" }
+  }
+]

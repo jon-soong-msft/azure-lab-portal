@@ -1,0 +1,808 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "_generator": {
+      "name": "bicep",
+      "version": "0.40.2.10011",
+      "templateHash": "1623428546968004123"
+    }
+  },
+  "parameters": {
+    "location": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().location]"
+    },
+    "labId": {
+      "type": "string"
+    },
+    "platformResourceGroup": {
+      "type": "string",
+      "metadata": {
+        "description": "Platform resource group that holds the shared VNet and NAT gateway."
+      }
+    },
+    "vnetName": {
+      "type": "string"
+    },
+    "natGatewayId": {
+      "type": "string"
+    },
+    "appsSubnetPrefix": {
+      "type": "string"
+    },
+    "subnetPrefix": {
+      "type": "string"
+    },
+    "seats": {
+      "type": "array",
+      "metadata": {
+        "description": "Seats: name (e.g. s01), principalId (lab account object ID, may be empty) and privateIp."
+      }
+    },
+    "vmPasswords": {
+      "type": "secureObject",
+      "metadata": {
+        "description": "Per-seat VM admin passwords keyed by seat name."
+      }
+    },
+    "vmSize": {
+      "type": "string"
+    },
+    "osFlavor": {
+      "type": "string",
+      "defaultValue": "linux",
+      "allowedValues": [
+        "win11",
+        "server",
+        "linux"
+      ]
+    },
+    "vmAdminUsername": {
+      "type": "string",
+      "defaultValue": "labadmin"
+    },
+    "autoShutdownTime": {
+      "type": "string",
+      "defaultValue": "2300"
+    },
+    "timeZoneId": {
+      "type": "string",
+      "defaultValue": "UTC"
+    },
+    "foundryAccountName": {
+      "type": "string"
+    },
+    "models": {
+      "type": "array",
+      "metadata": {
+        "description": "Model deployments shared by all projects: deploymentName, modelName, version, sku, capacity."
+      }
+    },
+    "portalPrincipalId": {
+      "type": "string"
+    },
+    "labVmOperatorRoleId": {
+      "type": "string",
+      "metadata": {
+        "description": "GUID of the subscription-level \"Lab VM Operator\" custom role."
+      }
+    },
+    "tags": {
+      "type": "object",
+      "defaultValue": {}
+    }
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "name": "[guid(resourceGroup().id, parameters('portalPrincipalId'), parameters('labVmOperatorRoleId'))]",
+      "properties": {
+        "principalId": "[parameters('portalPrincipalId')]",
+        "principalType": "ServicePrincipal",
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', parameters('labVmOperatorRoleId'))]"
+      }
+    },
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "[format('lab-network-{0}', parameters('labId'))]",
+      "resourceGroup": "[parameters('platformResourceGroup')]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "labId": {
+            "value": "[parameters('labId')]"
+          },
+          "vnetName": {
+            "value": "[parameters('vnetName')]"
+          },
+          "subnetPrefix": {
+            "value": "[parameters('subnetPrefix')]"
+          },
+          "appsSubnetPrefix": {
+            "value": "[parameters('appsSubnetPrefix')]"
+          },
+          "natGatewayId": {
+            "value": "[parameters('natGatewayId')]"
+          },
+          "tags": {
+            "value": "[parameters('tags')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.40.2.10011",
+              "templateHash": "479937723321181757"
+            }
+          },
+          "parameters": {
+            "location": {
+              "type": "string"
+            },
+            "labId": {
+              "type": "string"
+            },
+            "vnetName": {
+              "type": "string"
+            },
+            "subnetPrefix": {
+              "type": "string"
+            },
+            "appsSubnetPrefix": {
+              "type": "string"
+            },
+            "natGatewayId": {
+              "type": "string"
+            },
+            "tags": {
+              "type": "object",
+              "defaultValue": {}
+            }
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Network/networkSecurityGroups",
+              "apiVersion": "2024-05-01",
+              "name": "[format('nsg-lab-{0}', parameters('labId'))]",
+              "location": "[parameters('location')]",
+              "tags": "[parameters('tags')]",
+              "properties": {
+                "securityRules": [
+                  {
+                    "name": "Allow-RDP-From-Apps",
+                    "properties": {
+                      "priority": 100,
+                      "direction": "Inbound",
+                      "access": "Allow",
+                      "protocol": "Tcp",
+                      "sourceAddressPrefix": "[parameters('appsSubnetPrefix')]",
+                      "sourcePortRange": "*",
+                      "destinationAddressPrefix": "[parameters('subnetPrefix')]",
+                      "destinationPortRange": "3389"
+                    }
+                  },
+                  {
+                    "name": "Deny-VNet-Inbound",
+                    "properties": {
+                      "priority": 200,
+                      "direction": "Inbound",
+                      "access": "Deny",
+                      "protocol": "*",
+                      "sourceAddressPrefix": "VirtualNetwork",
+                      "sourcePortRange": "*",
+                      "destinationAddressPrefix": "*",
+                      "destinationPortRange": "*"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Microsoft.Network/virtualNetworks/subnets",
+              "apiVersion": "2024-05-01",
+              "name": "[format('{0}/{1}', parameters('vnetName'), format('snet-lab-{0}', parameters('labId')))]",
+              "properties": {
+                "addressPrefix": "[parameters('subnetPrefix')]",
+                "networkSecurityGroup": {
+                  "id": "[resourceId('Microsoft.Network/networkSecurityGroups', format('nsg-lab-{0}', parameters('labId')))]"
+                },
+                "natGateway": {
+                  "id": "[parameters('natGatewayId')]"
+                },
+                "defaultOutboundAccess": false
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Network/networkSecurityGroups', format('nsg-lab-{0}', parameters('labId')))]"
+              ]
+            }
+          ],
+          "outputs": {
+            "subnetId": {
+              "type": "string",
+              "value": "[resourceId('Microsoft.Network/virtualNetworks/subnets', parameters('vnetName'), format('snet-lab-{0}', parameters('labId')))]"
+            }
+          }
+        }
+      }
+    },
+    {
+      "copy": {
+        "name": "vms",
+        "count": "[length(parameters('seats'))]"
+      },
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "[format('labvm-{0}-{1}', parameters('labId'), parameters('seats')[copyIndex()].name)]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "vmName": {
+            "value": "[take(format('vm-{0}-{1}', parameters('labId'), parameters('seats')[copyIndex()].name), 15)]"
+          },
+          "subnetId": {
+            "value": "[reference(extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', subscription().subscriptionId, parameters('platformResourceGroup')), 'Microsoft.Resources/deployments', format('lab-network-{0}', parameters('labId'))), '2025-04-01').outputs.subnetId.value]"
+          },
+          "privateIp": {
+            "value": "[parameters('seats')[copyIndex()].privateIp]"
+          },
+          "vmSize": {
+            "value": "[parameters('vmSize')]"
+          },
+          "adminUsername": {
+            "value": "[parameters('vmAdminUsername')]"
+          },
+          "adminPassword": {
+            "value": "[parameters('vmPasswords')[parameters('seats')[copyIndex()].name]]"
+          },
+          "osFlavor": {
+            "value": "[parameters('osFlavor')]"
+          },
+          "autoShutdownTime": {
+            "value": "[parameters('autoShutdownTime')]"
+          },
+          "timeZoneId": {
+            "value": "[parameters('timeZoneId')]"
+          },
+          "tags": {
+            "value": "[union(parameters('tags'), createObject('seat', parameters('seats')[copyIndex()].name))]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.40.2.10011",
+              "templateHash": "4422716594214239351"
+            }
+          },
+          "parameters": {
+            "location": {
+              "type": "string",
+              "metadata": {
+                "description": "Azure region."
+              }
+            },
+            "vmName": {
+              "type": "string",
+              "maxLength": 15,
+              "metadata": {
+                "description": "VM name (max 15 characters, also used for the computer name)."
+              }
+            },
+            "subnetId": {
+              "type": "string"
+            },
+            "privateIp": {
+              "type": "string",
+              "metadata": {
+                "description": "Static private IP so the portal knows where to connect."
+              }
+            },
+            "vmSize": {
+              "type": "string"
+            },
+            "adminUsername": {
+              "type": "string"
+            },
+            "adminPassword": {
+              "type": "securestring"
+            },
+            "osFlavor": {
+              "type": "string",
+              "allowedValues": [
+                "win11",
+                "server",
+                "linux"
+              ],
+              "metadata": {
+                "description": "win11 = Windows 11 Pro; server = Windows Server 2025; linux = Ubuntu with an XFCE desktop, Chrome and xrdp. Windows access licensing is separate where applicable."
+              }
+            },
+            "autoShutdownTime": {
+              "type": "string",
+              "metadata": {
+                "description": "Daily auto-shutdown time (HHmm)."
+              }
+            },
+            "timeZoneId": {
+              "type": "string"
+            },
+            "tags": {
+              "type": "object",
+              "defaultValue": {},
+              "metadata": {
+                "description": "Tags applied to the VM, NIC and shutdown schedule (for example the lab and seat IDs used in cost reports)."
+              }
+            }
+          },
+          "variables": {
+            "$fxv#0": "#!/usr/bin/env bash\nset -euo pipefail\nexport DEBIAN_FRONTEND=noninteractive\nLAB_USER='__LAB_USERNAME__'\nLAB_HOME=\"$(getent passwd \"$LAB_USER\" | cut -d: -f6)\"\n[[ -n \"$LAB_HOME\" ]] || { echo \"Lab user has no home directory\" >&2; exit 1; }\n\nAPT_OPTS=(-o DPkg::Lock::Timeout=600 -o Acquire::Retries=5 -o Acquire::http::Timeout=30)\n# The Azure Ubuntu mirror occasionally stalls or drops connections; retry, then fall back to the main archive.\ninstall_packages() {\n  local attempt\n  for attempt in 1 2 3 4; do\n    if [[ $attempt -eq 4 ]]; then\n      echo \"Switching to archive.ubuntu.com after repeated mirror failures\" >&2\n      sed -i 's#http://azure.archive.ubuntu.com/ubuntu#http://archive.ubuntu.com/ubuntu#g' /etc/apt/sources.list.d/*.sources /etc/apt/sources.list 2>/dev/null || true\n    fi\n    if apt-get \"${APT_OPTS[@]}\" update && apt-get \"${APT_OPTS[@]}\" install -y \"$@\"; then\n      return 0\n    fi\n    if ((attempt < 4)); then\n      echo \"Package install attempt $attempt failed; retrying in $((attempt * 20)) seconds\" >&2\n      sleep $((attempt * 20))\n    fi\n  done\n  return 1\n}\n\ninstall_packages --no-install-recommends xfce4 xfce4-terminal xrdp xorgxrdp dbus-x11 curl ca-certificates\n\nWORK=\"$(mktemp -d)\"\ntrap 'rm -f \"$WORK/google-chrome.deb\"; rmdir \"$WORK\"' EXIT\ncurl --fail --location --retry 5 --retry-all-errors --connect-timeout 30 \\\n  https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb \\\n  --output \"$WORK/google-chrome.deb\"\nchmod 755 \"$WORK\"\ninstall_packages \"$WORK/google-chrome.deb\"\n\nprintf '#!/bin/sh\\nunset DBUS_SESSION_BUS_ADDRESS\\nunset SESSION_MANAGER\\nexec startxfce4\\n' >\"$LAB_HOME/.xsession\"\nchmod 700 \"$LAB_HOME/.xsession\"\nmkdir -p \"$LAB_HOME/Desktop\"\ncat >\"$LAB_HOME/Desktop/Microsoft Foundry.desktop\" <<'EOF'\n[Desktop Entry]\nType=Application\nName=Microsoft Foundry\nExec=google-chrome --no-first-run https://ai.azure.com\nIcon=google-chrome\nTerminal=false\nEOF\nchmod 755 \"$LAB_HOME/Desktop/Microsoft Foundry.desktop\"\nchown \"$LAB_USER:$LAB_USER\" \"$LAB_HOME/.xsession\" \"$LAB_HOME/Desktop\" \"$LAB_HOME/Desktop/Microsoft Foundry.desktop\"\nusermod -a -G ssl-cert xrdp\nsystemctl enable xrdp\nsystemctl restart xrdp\nsystemctl is-active --quiet xrdp\n",
+            "images": {
+              "win11": {
+                "imageReference": {
+                  "publisher": "MicrosoftWindowsDesktop",
+                  "offer": "windows-11",
+                  "sku": "win11-24h2-pro",
+                  "version": "latest"
+                },
+                "licenseType": "Windows_Client"
+              },
+              "server": {
+                "imageReference": {
+                  "publisher": "MicrosoftWindowsServer",
+                  "offer": "WindowsServer",
+                  "sku": "2025-datacenter-azure-edition",
+                  "version": "latest"
+                },
+                "licenseType": null
+              },
+              "linux": {
+                "imageReference": {
+                  "publisher": "Canonical",
+                  "offer": "ubuntu-24_04-lts",
+                  "sku": "server",
+                  "version": "latest"
+                },
+                "licenseType": null
+              }
+            }
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Network/networkInterfaces",
+              "apiVersion": "2024-05-01",
+              "name": "[format('nic-{0}', parameters('vmName'))]",
+              "location": "[parameters('location')]",
+              "tags": "[parameters('tags')]",
+              "properties": {
+                "ipConfigurations": [
+                  {
+                    "name": "ipconfig1",
+                    "properties": {
+                      "subnet": {
+                        "id": "[parameters('subnetId')]"
+                      },
+                      "privateIPAllocationMethod": "Static",
+                      "privateIPAddress": "[parameters('privateIp')]"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Microsoft.Compute/virtualMachines",
+              "apiVersion": "2024-07-01",
+              "name": "[parameters('vmName')]",
+              "location": "[parameters('location')]",
+              "tags": "[parameters('tags')]",
+              "properties": {
+                "hardwareProfile": {
+                  "vmSize": "[parameters('vmSize')]"
+                },
+                "licenseType": "[variables('images')[parameters('osFlavor')].licenseType]",
+                "securityProfile": {
+                  "securityType": "TrustedLaunch",
+                  "uefiSettings": {
+                    "secureBootEnabled": true,
+                    "vTpmEnabled": true
+                  }
+                },
+                "osProfile": {
+                  "computerName": "[parameters('vmName')]",
+                  "adminUsername": "[parameters('adminUsername')]",
+                  "adminPassword": "[parameters('adminPassword')]",
+                  "windowsConfiguration": "[if(equals(parameters('osFlavor'), 'linux'), null(), createObject('provisionVMAgent', true(), 'enableAutomaticUpdates', true(), 'patchSettings', createObject('patchMode', 'AutomaticByOS')))]",
+                  "linuxConfiguration": "[if(equals(parameters('osFlavor'), 'linux'), createObject('disablePasswordAuthentication', false(), 'provisionVMAgent', true(), 'patchSettings', createObject('patchMode', 'ImageDefault')), null())]"
+                },
+                "storageProfile": {
+                  "imageReference": "[variables('images')[parameters('osFlavor')].imageReference]",
+                  "osDisk": {
+                    "createOption": "FromImage",
+                    "deleteOption": "Delete",
+                    "managedDisk": {
+                      "storageAccountType": "StandardSSD_LRS"
+                    }
+                  }
+                },
+                "networkProfile": {
+                  "networkInterfaces": [
+                    {
+                      "id": "[resourceId('Microsoft.Network/networkInterfaces', format('nic-{0}', parameters('vmName')))]",
+                      "properties": {
+                        "deleteOption": "Delete"
+                      }
+                    }
+                  ]
+                },
+                "diagnosticsProfile": {
+                  "bootDiagnostics": {
+                    "enabled": true
+                  }
+                }
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Network/networkInterfaces', format('nic-{0}', parameters('vmName')))]"
+              ]
+            },
+            {
+              "condition": "[not(equals(parameters('osFlavor'), 'linux'))]",
+              "type": "Microsoft.Compute/virtualMachines/extensions",
+              "apiVersion": "2024-07-01",
+              "name": "[format('{0}/{1}', parameters('vmName'), 'lab-setup')]",
+              "location": "[parameters('location')]",
+              "properties": {
+                "publisher": "Microsoft.Compute",
+                "type": "CustomScriptExtension",
+                "typeHandlerVersion": "1.10",
+                "autoUpgradeMinorVersion": true,
+                "protectedSettings": {
+                  "commandToExecute": "powershell -NoProfile -ExecutionPolicy Bypass -Command \"Set-Content -Path 'C:\\Users\\Public\\Desktop\\Microsoft Foundry.url' -Value '[InternetShortcut]','URL=https://ai.azure.com'\""
+                }
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Compute/virtualMachines', parameters('vmName'))]"
+              ]
+            },
+            {
+              "condition": "[equals(parameters('osFlavor'), 'linux')]",
+              "type": "Microsoft.Compute/virtualMachines/extensions",
+              "apiVersion": "2024-07-01",
+              "name": "[format('{0}/{1}', parameters('vmName'), 'lab-setup')]",
+              "location": "[parameters('location')]",
+              "properties": {
+                "publisher": "Microsoft.Azure.Extensions",
+                "type": "CustomScript",
+                "typeHandlerVersion": "2.1",
+                "autoUpgradeMinorVersion": true,
+                "protectedSettings": {
+                  "script": "[base64(replace(variables('$fxv#0'), '__LAB_USERNAME__', parameters('adminUsername')))]"
+                }
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Compute/virtualMachines', parameters('vmName'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.DevTestLab/schedules",
+              "apiVersion": "2018-09-15",
+              "name": "[format('shutdown-computevm-{0}', parameters('vmName'))]",
+              "location": "[parameters('location')]",
+              "tags": "[parameters('tags')]",
+              "properties": {
+                "status": "Enabled",
+                "taskType": "ComputeVmShutdownTask",
+                "dailyRecurrence": {
+                  "time": "[parameters('autoShutdownTime')]"
+                },
+                "timeZoneId": "[parameters('timeZoneId')]",
+                "targetResourceId": "[resourceId('Microsoft.Compute/virtualMachines', parameters('vmName'))]",
+                "notificationSettings": {
+                  "status": "Disabled"
+                }
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Compute/virtualMachines', parameters('vmName'))]"
+              ]
+            }
+          ],
+          "outputs": {
+            "name": {
+              "type": "string",
+              "value": "[parameters('vmName')]"
+            },
+            "id": {
+              "type": "string",
+              "value": "[resourceId('Microsoft.Compute/virtualMachines', parameters('vmName'))]"
+            },
+            "privateIp": {
+              "type": "string",
+              "value": "[parameters('privateIp')]"
+            }
+          }
+        }
+      },
+      "dependsOn": [
+        "[extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', subscription().subscriptionId, parameters('platformResourceGroup')), 'Microsoft.Resources/deployments', format('lab-network-{0}', parameters('labId')))]"
+      ]
+    },
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "[format('lab-foundry-{0}', parameters('labId'))]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "accountName": {
+            "value": "[parameters('foundryAccountName')]"
+          },
+          "seats": {
+            "value": "[parameters('seats')]"
+          },
+          "models": {
+            "value": "[parameters('models')]"
+          },
+          "portalPrincipalId": {
+            "value": "[parameters('portalPrincipalId')]"
+          },
+          "tags": {
+            "value": "[parameters('tags')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.40.2.10011",
+              "templateHash": "11328015771376608008"
+            }
+          },
+          "parameters": {
+            "location": {
+              "type": "string"
+            },
+            "accountName": {
+              "type": "string"
+            },
+            "seats": {
+              "type": "array"
+            },
+            "models": {
+              "type": "array"
+            },
+            "portalPrincipalId": {
+              "type": "string"
+            },
+            "tags": {
+              "type": "object",
+              "defaultValue": {}
+            }
+          },
+          "variables": {
+            "foundryUserRoleId": "53ca6127-db72-4b80-b1b0-d745d6d5456d",
+            "readerRoleId": "acdd72a7-3385-48ef-bd42-f606fba81ae7"
+          },
+          "resources": [
+            {
+              "type": "Microsoft.CognitiveServices/accounts",
+              "apiVersion": "2025-06-01",
+              "name": "[parameters('accountName')]",
+              "location": "[parameters('location')]",
+              "tags": "[parameters('tags')]",
+              "kind": "AIServices",
+              "sku": {
+                "name": "S0"
+              },
+              "identity": {
+                "type": "SystemAssigned"
+              },
+              "properties": {
+                "customSubDomainName": "[parameters('accountName')]",
+                "allowProjectManagement": true,
+                "disableLocalAuth": true,
+                "publicNetworkAccess": "Enabled"
+              }
+            },
+            {
+              "copy": {
+                "name": "deployments",
+                "count": "[length(parameters('models'))]",
+                "mode": "serial",
+                "batchSize": 1
+              },
+              "type": "Microsoft.CognitiveServices/accounts/deployments",
+              "apiVersion": "2025-06-01",
+              "name": "[format('{0}/{1}', parameters('accountName'), parameters('models')[copyIndex()].deploymentName)]",
+              "sku": {
+                "name": "[parameters('models')[copyIndex()].sku]",
+                "capacity": "[parameters('models')[copyIndex()].capacity]"
+              },
+              "properties": {
+                "model": {
+                  "format": "OpenAI",
+                  "name": "[parameters('models')[copyIndex()].modelName]",
+                  "version": "[parameters('models')[copyIndex()].version]"
+                }
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.CognitiveServices/accounts', parameters('accountName'))]"
+              ]
+            },
+            {
+              "copy": {
+                "name": "projects",
+                "count": "[length(parameters('seats'))]",
+                "mode": "serial",
+                "batchSize": 1
+              },
+              "type": "Microsoft.CognitiveServices/accounts/projects",
+              "apiVersion": "2025-06-01",
+              "name": "[format('{0}/{1}', parameters('accountName'), format('proj-{0}', parameters('seats')[copyIndex()].name))]",
+              "location": "[parameters('location')]",
+              "tags": "[union(parameters('tags'), createObject('seat', parameters('seats')[copyIndex()].name))]",
+              "identity": {
+                "type": "SystemAssigned"
+              },
+              "properties": {
+                "displayName": "[format('Lab project {0}', parameters('seats')[copyIndex()].name)]",
+                "description": "Hands-on lab project"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.CognitiveServices/accounts', parameters('accountName'))]",
+                "deployments"
+              ]
+            },
+            {
+              "copy": {
+                "name": "seatRbac",
+                "count": "[length(parameters('seats'))]"
+              },
+              "condition": "[not(empty(parameters('seats')[copyIndex()].principalId))]",
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.CognitiveServices/accounts/projects', parameters('accountName'), format('proj-{0}', parameters('seats')[copyIndex()].name))]",
+              "name": "[guid(resourceId('Microsoft.CognitiveServices/accounts/projects', parameters('accountName'), format('proj-{0}', parameters('seats')[copyIndex()].name)), parameters('seats')[copyIndex()].principalId, variables('foundryUserRoleId'))]",
+              "properties": {
+                "principalId": "[parameters('seats')[copyIndex()].principalId]",
+                "principalType": "User",
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('foundryUserRoleId'))]"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.CognitiveServices/accounts/projects', parameters('accountName'), format('proj-{0}', parameters('seats')[copyIndex()].name))]",
+                "[resourceId('Microsoft.CognitiveServices/accounts/projects', parameters('accountName'), format('proj-{0}', parameters('seats')[copyIndex()].name))]"
+              ]
+            },
+            {
+              "copy": {
+                "name": "seatReader",
+                "count": "[length(parameters('seats'))]"
+              },
+              "condition": "[not(empty(parameters('seats')[copyIndex()].principalId))]",
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.CognitiveServices/accounts', parameters('accountName'))]",
+              "name": "[guid(resourceId('Microsoft.CognitiveServices/accounts', parameters('accountName')), parameters('seats')[copyIndex()].principalId, variables('readerRoleId'))]",
+              "properties": {
+                "principalId": "[parameters('seats')[copyIndex()].principalId]",
+                "principalType": "User",
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('readerRoleId'))]"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.CognitiveServices/accounts', parameters('accountName'))]"
+              ]
+            },
+            {
+              "copy": {
+                "name": "projectInference",
+                "count": "[length(parameters('seats'))]"
+              },
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.CognitiveServices/accounts', parameters('accountName'))]",
+              "name": "[guid(resourceId('Microsoft.CognitiveServices/accounts', parameters('accountName')), resourceId('Microsoft.CognitiveServices/accounts/projects', parameters('accountName'), format('proj-{0}', parameters('seats')[copyIndex()].name)), variables('foundryUserRoleId'))]",
+              "properties": {
+                "principalId": "[reference(resourceId('Microsoft.CognitiveServices/accounts/projects', parameters('accountName'), format('proj-{0}', parameters('seats')[copyIndex()].name)), '2025-06-01', 'full').identity.principalId]",
+                "principalType": "ServicePrincipal",
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('foundryUserRoleId'))]"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.CognitiveServices/accounts', parameters('accountName'))]",
+                "[resourceId('Microsoft.CognitiveServices/accounts/projects', parameters('accountName'), format('proj-{0}', parameters('seats')[copyIndex()].name))]",
+                "[resourceId('Microsoft.CognitiveServices/accounts/projects', parameters('accountName'), format('proj-{0}', parameters('seats')[copyIndex()].name))]"
+              ]
+            },
+            {
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.CognitiveServices/accounts', parameters('accountName'))]",
+              "name": "[guid(resourceId('Microsoft.CognitiveServices/accounts', parameters('accountName')), parameters('portalPrincipalId'), variables('foundryUserRoleId'))]",
+              "properties": {
+                "principalId": "[parameters('portalPrincipalId')]",
+                "principalType": "ServicePrincipal",
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('foundryUserRoleId'))]"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.CognitiveServices/accounts', parameters('accountName'))]"
+              ]
+            }
+          ],
+          "outputs": {
+            "id": {
+              "type": "string",
+              "value": "[resourceId('Microsoft.CognitiveServices/accounts', parameters('accountName'))]"
+            },
+            "name": {
+              "type": "string",
+              "value": "[parameters('accountName')]"
+            },
+            "endpoint": {
+              "type": "string",
+              "value": "[format('https://{0}.services.ai.azure.com', parameters('accountName'))]"
+            },
+            "projectNames": {
+              "type": "array",
+              "copy": {
+                "count": "[length(parameters('seats'))]",
+                "input": "[format('proj-{0}', parameters('seats')[copyIndex()].name)]"
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "outputs": {
+    "vms": {
+      "type": "array",
+      "copy": {
+        "count": "[length(parameters('seats'))]",
+        "input": {
+          "seat": "[parameters('seats')[copyIndex()].name]",
+          "name": "[reference(resourceId('Microsoft.Resources/deployments', format('labvm-{0}-{1}', parameters('labId'), parameters('seats')[copyIndex()].name)), '2025-04-01').outputs.name.value]",
+          "id": "[reference(resourceId('Microsoft.Resources/deployments', format('labvm-{0}-{1}', parameters('labId'), parameters('seats')[copyIndex()].name)), '2025-04-01').outputs.id.value]",
+          "privateIp": "[reference(resourceId('Microsoft.Resources/deployments', format('labvm-{0}-{1}', parameters('labId'), parameters('seats')[copyIndex()].name)), '2025-04-01').outputs.privateIp.value]"
+        }
+      }
+    },
+    "foundry": {
+      "type": "object",
+      "value": {
+        "id": "[reference(resourceId('Microsoft.Resources/deployments', format('lab-foundry-{0}', parameters('labId'))), '2025-04-01').outputs.id.value]",
+        "name": "[reference(resourceId('Microsoft.Resources/deployments', format('lab-foundry-{0}', parameters('labId'))), '2025-04-01').outputs.name.value]",
+        "endpoint": "[reference(resourceId('Microsoft.Resources/deployments', format('lab-foundry-{0}', parameters('labId'))), '2025-04-01').outputs.endpoint.value]",
+        "projects": "[reference(resourceId('Microsoft.Resources/deployments', format('lab-foundry-{0}', parameters('labId'))), '2025-04-01').outputs.projectNames.value]"
+      }
+    },
+    "subnetId": {
+      "type": "string",
+      "value": "[reference(extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', subscription().subscriptionId, parameters('platformResourceGroup')), 'Microsoft.Resources/deployments', format('lab-network-{0}', parameters('labId'))), '2025-04-01').outputs.subnetId.value]"
+    }
+  }
+}

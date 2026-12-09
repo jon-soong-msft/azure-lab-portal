@@ -1,0 +1,20 @@
+# Local test stack: portal + guacd + a throwaway Linux RDP desktop standing in for the Azure lab VM.
+services:
+  guacd:
+    image: guacamole/guacd:1.6.0
+  desktop:
+    image: scottyhardy/docker-remote-desktop:latest
+    shm_size: 1g
+  portal:
+    build: ../app
+    ports: ["8080:8080"]
+    environment:
+      GUACD_HOST: guacd
+      SESSION_SECRET: local-dev-session-secret-change-me
+      GUAC_TOKEN_KEY: local-dev-key-32-bytes-long-0000
+      STUDENTS_FILE: /config/students.json
+      SECURE_COOKIES: "false"
+      VALIDATION_MODE: mock
+    volumes:
+      - ./students.local.json:/config/students.json:ro
+    depends_on: [guacd, desktop]

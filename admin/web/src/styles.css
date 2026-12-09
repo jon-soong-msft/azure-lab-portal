@@ -1,0 +1,75 @@
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  font-family: 'Segoe UI', 'Segoe UI Web (West European)', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- Printable activation-code cards (rendered into .print-root by the Seats tab) ---------- */
+
+.print-root {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 12mm;
+  }
+
+  /* Only while cards are being printed; otherwise pages print normally. */
+  body.printing-cards > *:not(.print-root) {
+    display: none !important;
+  }
+
+  body.printing-cards > .print-root {
+    display: block !important;
+    color: #000;
+    background: #fff;
+  }
+}
+
+.print-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8mm;
+}
+
+.print-card {
+  break-inside: avoid;
+  page-break-inside: avoid;
+  border: 1px dashed #666;
+  border-radius: 6px;
+  padding: 6mm;
+  font-size: 11pt;
+  line-height: 1.4;
+}
+
+.print-card h2 {
+  margin: 0 0 2mm;
+  font-size: 13pt;
+}
+
+.print-card .print-label {
+  color: #444;
+  font-size: 9pt;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-top: 3mm;
+}
+
+.print-card .print-code {
+  font-family: Consolas, 'Cascadia Mono', 'Courier New', monospace;
+  font-size: 20pt;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.print-card .print-link {
+  font-family: Consolas, 'Cascadia Mono', 'Courier New', monospace;
+  font-size: 8pt;
+  word-break: break-all;
+}

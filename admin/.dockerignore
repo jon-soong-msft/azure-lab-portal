@@ -1,0 +1,6 @@
+node_modules
+dist
+*.local
+server/test
+web/src/**/*.test.ts
+web/src/**/*.test.tsx

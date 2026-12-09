@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Lab Portal</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <section id="login-view" class="login" hidden>
+    <form id="login-form" class="login-card">
+      <h1>Hands-on Lab</h1>
+      <p>Enter the activation code you received from your instructor.</p>
+      <input id="access-code" name="accessCode" autocomplete="off" placeholder="Activation code" aria-label="Activation code" required autofocus />
+      <button type="submit">Launch lab</button>
+      <p id="login-error" class="error" role="alert"></p>
+    </form>
+  </section>
+
+  <section id="lab-view" class="lab" hidden>
+    <header class="topbar">
+      <strong id="lab-title"></strong>
+      <span class="spacer"></span>
+      <span id="console-status" class="status" role="status" aria-live="polite">Disconnected</span>
+      <button id="reconnect" class="ghost" hidden>Reconnect</button>
+      <button id="vm-start" hidden>Start VM</button>
+      <button id="vm-restart" class="ghost" hidden title="Restart your lab VM if it is stuck">Restart VM</button>
+      <button id="fullscreen" class="ghost" title="Full screen console" aria-label="Full screen console">⛶</button>
+      <span id="timer" class="timer" title="Time remaining"></span>
+      <span id="student-name" class="who"></span>
+      <button id="logout" class="ghost">Sign out</button>
+    </header>
+    <main class="split">
+      <div id="console-pane" class="console-pane">
+        <div id="console" class="console" tabindex="0" aria-label="Lab virtual machine"></div>
+        <div id="console-overlay" class="console-overlay">Connecting to your lab VM…</div>
+      </div>
+      <div id="divider" class="divider" role="separator" aria-orientation="vertical" tabindex="0"></div>
+      <aside class="instructions-pane">
+        <div id="instructions" class="instructions"></div>
+        <nav class="pager">
+          <button id="prev" class="ghost">◀ Previous</button>
+          <span id="page-label"></span>
+          <button id="next">Next ▶</button>
+        </nav>
+      </aside>
+    </main>
+  </section>
+
+  <dialog id="restart-dialog" aria-labelledby="restart-title" aria-describedby="restart-description">
+    <form method="dialog">
+      <h2 id="restart-title">Restart your lab VM?</h2>
+      <p id="restart-description">Your VM restarts and the console reconnects automatically. This usually takes 1–2 minutes. Unsaved work inside the VM will be lost.</p>
+      <div class="dialog-actions">
+        <button value="cancel" class="ghost">Cancel</button>
+        <button value="restart" id="restart-confirm">Restart VM</button>
+      </div>
+    </form>
+  </dialog>
+  <p id="toast" class="toast" role="alert" hidden></p>
+  <footer id="app-version" class="version-badge" data-testid="app-footer" hidden></footer>
+</body>
+</html>

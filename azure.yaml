@@ -1,0 +1,43 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/Azure/azure-dev/main/schemas/v1.0/azure.yaml.json
+# azd up   : platform infrastructure (infra/platform), one-time Entra setup, then the portal and backoffice apps.
+# azd down : every lab created by the backoffice, the platform, its subscription roles and its Entra objects.
+name: azure-lab-portal
+infra:
+  provider: bicep
+  path: infra/platform
+  module: main
+hooks:
+  preprovision:
+    posix:
+      shell: sh
+      run: ./scripts/azd/preprovision.sh
+    windows:
+      shell: pwsh
+      run: ./scripts/azd/run.ps1 preprovision
+  postprovision:
+    posix:
+      shell: sh
+      run: ./scripts/azd/postprovision.sh
+      interactive: true
+    windows:
+      shell: pwsh
+      run: ./scripts/azd/run.ps1 postprovision
+      interactive: true
+  predown:
+    posix:
+      shell: sh
+      run: ./scripts/azd/predown.sh
+      interactive: true
+    windows:
+      shell: pwsh
+      run: ./scripts/azd/run.ps1 predown
+      interactive: true
+  postdown:
+    posix:
+      shell: sh
+      run: ./scripts/azd/postdown.sh
+      interactive: true
+    windows:
+      shell: pwsh
+      run: ./scripts/azd/run.ps1 postdown
+      interactive: true
